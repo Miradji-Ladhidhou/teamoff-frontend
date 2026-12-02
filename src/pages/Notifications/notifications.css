@@ -168,6 +168,10 @@
   border-bottom: 1px solid #e5e7eb;
 }
 
+.notif-routing-grid--medical .notif-routing-row {
+  grid-template-columns: minmax(110px, 1.3fr) minmax(165px, 1.7fr) repeat(7, minmax(75px, 1fr));
+}
+
 .notif-routing-row > * {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -190,6 +194,10 @@
   min-height: 44px;
 }
 
+.notif-routing-cell-label {
+  display: none;
+}
+
 @media (max-width: 1199px) {
   .notif-routing-heading {
     display: none;
@@ -207,6 +215,107 @@
 
   .notif-routing-grid .notif-routing-row:not(.notif-routing-heading) .form-check-label {
     display: inline;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .notif-settings-selectors {
+    gap: 0.75rem;
+  }
+
+  .notif-routing-grid,
+  .notif-routing-grid--medical {
+    border: 0;
+    overflow: visible;
+  }
+
+  .notif-routing-row:not(.notif-routing-heading),
+  .notif-routing-grid--medical .notif-routing-row:not(.notif-routing-heading) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    padding: 0.875rem;
+    border: 1px solid var(--dk-border);
+    border-radius: 0.875rem;
+    background: var(--dk-card);
+    box-shadow: var(--dk-shadow-sm);
+  }
+
+  .notif-routing-row:not(.notif-routing-heading) > :first-child,
+  .notif-routing-row:not(.notif-routing-heading) > :nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .notif-routing-row:not(.notif-routing-heading) > :first-child {
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--dk-border);
+  }
+
+  .notif-routing-row .form-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    background: var(--dk-elevated);
+  }
+
+  .notif-routing-row .form-check-input {
+    flex: 0 0 auto;
+    margin: 0.15rem 0 0;
+  }
+
+  .notif-routing-grid .notif-routing-row:not(.notif-routing-heading) .form-check-label {
+    display: block;
+    min-width: 0;
+    font-size: 0.8rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .notif-routing-mode {
+    grid-column: 1 / -1;
+  }
+
+  .notif-routing-cell-label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--dk-text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .notif-routing-row .form-select {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .notif-settings details {
+    border: 1px solid var(--dk-border);
+    border-radius: 0.75rem;
+    background: var(--dk-card);
+  }
+
+  .notif-settings details > summary {
+    padding: 0.875rem;
+    font-weight: 600;
+  }
+
+  .notif-settings details[open] > :not(summary) {
+    margin-right: 0.875rem;
+    margin-left: 0.875rem;
+  }
+
+  .notif-settings details[open] > :last-child {
+    margin-bottom: 0.875rem;
+  }
+
+  .notif-settings .d-flex.flex-wrap.gap-3 {
+    gap: 0.75rem !important;
   }
 }
 

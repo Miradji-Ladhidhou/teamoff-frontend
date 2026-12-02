@@ -17,7 +17,14 @@ const configuration = {
   managers: [{ id: 'm1', prenom: 'Marc', nom: 'RH', service: 'RH', role: 'manager' },
     { id: 'm2', prenom: 'Marie', nom: 'Finance', service: 'Finance', role: 'manager' }],
   administrators: [{ id: 'a1', prenom: 'Alice', nom: 'Admin', role: 'admin_entreprise' }],
-  recipient_defaults: { RH: { conges: { m1: { canAct: true, email: true, in_app: true }, m2: { canAct: false, email: false, in_app: false } } } },
+  recipient_defaults: { RH: {
+    conges: { m1: { canAct: true, email: true, in_app: true }, m2: { canAct: false, email: false, in_app: false } },
+    maladie: {
+      m1: { local: true, canView: true, email: true, in_app: true },
+      m2: { local: false, canView: false, email: false, in_app: false },
+      a1: { canView: true, email: true, in_app: true },
+    },
+  } },
   default_workflow: 'manager_admin', service_workflows: { RH: 'manager_admin', Finance: 'admin_only' },
   events: [
     { id: 'leave_created', family: 'conges', roles: ['employe', 'apprenti'] },
@@ -138,6 +145,26 @@ test('les arrêts et absences ne proposent pas de nouveau circuit de validation'
   fireEvent.change(await screen.findByLabelText('Concernant'), { target: { value: 'maladie' } });
   expect(screen.queryByRole('option', { name: 'Traiter selon le circuit' })).not.toBeInTheDocument();
   expect(screen.getByRole('note')).toHaveTextContent('sans étape de validation');
+});
+
+test('les justificatifs des arrêts maladie se règlent par responsable et service', async () => {
+  render(<NotificationSettings />);
+  fireEvent.change(await screen.findByLabelText('Concernant'), { target: { value: 'maladie' } });
+
+  const adminPermission = screen.getByLabelText('Justificatif : Alice Admin');
+  const managerPermission = screen.getByLabelText('Justificatif : Marc RH');
+  expect(adminPermission).toBeChecked();
+  expect(managerPermission).toBeChecked();
+  expect(screen.getByLabelText('Justificatif : Marie Finance')).toBeDisabled();
+  expect(screen.getByLabelText('Commentaire : Alice Admin')).toBeInTheDocument();
+
+  fireEvent.click(adminPermission);
+  fireEvent.click(managerPermission);
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer', exact: true }));
+  await waitFor(() => expect(notificationsService.updateConfiguration).toHaveBeenCalled());
+
+  expect(notificationsService.updateConfiguration.mock.calls[0][1].routing)
+    .toEqual({ RH: { maladie: { a1: { justificatif: false }, m1: { justificatif: false } } } });
 });
 
 test('les canaux des propriétaires se configurent sans modifier les responsables ou les canaux historiques non choisis', async () => {

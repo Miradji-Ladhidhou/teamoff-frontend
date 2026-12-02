@@ -76,6 +76,9 @@ export default function NotificationSettings() {
   }));
   const routeFor = person => changes[service]?.[category]?.[person.id]
     ?? configuration.routing?.[service]?.[category]?.[person.id];
+  const justificatifValue = (person, route) => route?.justificatif
+    ?? (person.role === 'admin_entreprise'
+      || configuration.recipient_defaults?.[service]?.[category]?.[person.id]?.local === true);
   const setRoute = (person, value) => setChanges(current => ({
     ...current, [service]: { ...current[service], [category]: { ...current[service]?.[category], [person.id]: value } },
   }));
@@ -226,13 +229,16 @@ export default function NotificationSettings() {
         {category === 'conges' ? <>Circuit : <strong>{WORKFLOWS[configuration.service_workflows?.[service] || configuration.default_workflow]}</strong>. Le système demande une action uniquement à la bonne étape.</>
           : 'Absences et arrêts maladie : information uniquement, sans étape de validation.'}
       </p>
-      <p className="small text-muted">Création : demandes et réservations. Modification : changements, attente, validations, refus et suivi. Suppression : annulations et suppressions. Commentaire : lecture dans les emails et les dossiers accessibles.</p>
-      {service && <div className="notif-routing-grid" role="table" aria-label="Personnes à prévenir">
+      <p className="small text-muted">Création : demandes et réservations. Modification : changements, attente, validations, refus et suivi. Suppression : annulations et suppressions. Commentaire : lecture dans les emails et les dossiers accessibles.
+        {category === 'maladie' && ' Justificatif : pièce jointe incluse dans les emails de déclaration d’arrêt maladie.'}
+      </p>
+      {service && <div className={`notif-routing-grid${category === 'maladie' ? ' notif-routing-grid--medical' : ''}`} role="table" aria-label="Personnes à prévenir">
         <div className="notif-routing-row notif-routing-heading" role="row">
           <span role="columnheader">Personne</span><span role="columnheader">Ce qu’elle reçoit</span>
           <span role="columnheader">Application</span><span role="columnheader">Email</span>
           {Object.values(GROUPS).map(label => <span role="columnheader" key={label}>{label}</span>)}
           <span role="columnheader">Commentaire</span>
+          {category === 'maladie' && <span role="columnheader">Justificatif</span>}
         </div>
         {people.map(person => {
           const route = routeFor(person);
@@ -241,14 +247,17 @@ export default function NotificationSettings() {
             <div role="cell"><strong>{person.prenom} {person.nom}</strong>
               <span className="d-block small text-muted">{ROLES[person.role]} · {person.service || 'Sans service'}</span>
             </div>
-            <div role="cell"><Form.Select aria-label={`Réception : ${person.prenom} ${person.nom}`}
+            <div role="cell" className="notif-routing-mode">
+              <span className="notif-routing-cell-label">Réception</span>
+              <Form.Select aria-label={`Réception : ${person.prenom} ${person.nom}`}
               value={route?.mode || 'existing'} onChange={event => setRoute(person, { ...editable, mode: event.target.value,
                 ...(event.target.value !== 'none' && !editable.email && !editable.in_app ? { in_app: true } : {}) })}>
               {!route?.mode && <option value="existing" disabled>Réglages actuels conservés</option>}
               <option value="none">Ne pas prévenir</option>
               <option value="information">Informer seulement</option>
               {category === 'conges' && <option value="workflow">Traiter selon le circuit</option>}
-            </Form.Select></div>
+              </Form.Select>
+            </div>
             {['in_app', 'email'].map(channel => <div role="cell" key={channel}>
               <Form.Check id={`route-${person.id}-${channel}`} label={channel === 'email' ? 'Email' : 'Application'}
                 aria-label={`${channel === 'email' ? 'Email' : 'Application'} : ${person.prenom} ${person.nom}`}
@@ -266,6 +275,12 @@ export default function NotificationSettings() {
               aria-label={`Commentaire : ${person.prenom} ${person.nom}`}
               checked={route?.comments ?? configuration.preferences.comment_reading?.[person.role]?.[category] !== false}
               onChange={event => setRoute(person, { ...route, comments: event.target.checked })} /></div>
+            {category === 'maladie' && <div role="cell"><Form.Check id={`route-${person.id}-justificatif`}
+              label="Justificatif" aria-label={`Justificatif : ${person.prenom} ${person.nom}`}
+              disabled={person.role === 'manager'
+                && configuration.recipient_defaults?.[service]?.[category]?.[person.id]?.canView !== true}
+              checked={justificatifValue(person, route)}
+              onChange={event => setRoute(person, { ...route, justificatif: event.target.checked })} /></div>}
           </div>;
         })}
         {['employe', 'apprenti'].map(role => <div className="notif-routing-row" role="row" key={role}>
@@ -286,6 +301,8 @@ export default function NotificationSettings() {
               onChange={event => setOwnerGroup(role, group, event.target.checked)} /></div>;
           })}
           <div role="cell"><Form.Check label="Commentaire" aria-label={`Commentaire : ${ROLES[role]}`} checked disabled /></div>
+          {category === 'maladie' && <div role="cell"><Form.Check label="Justificatif"
+            aria-label={`Justificatif : ${ROLES[role]}`} checked disabled /></div>}
         </div>)}
       </div>}
       {!service && <p>Créez un service dans les règles de l’entreprise pour affecter ses responsables.</p>}
