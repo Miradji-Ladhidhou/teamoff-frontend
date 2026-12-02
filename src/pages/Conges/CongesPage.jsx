@@ -2,7 +2,7 @@ import './conges.css';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Container, Button, ButtonGroup, Table, Form, Spinner, Alert, Pagination, Modal } from 'react-bootstrap';
 import { Link, useLocation } from 'react-router-dom';
-import { FaPlus, FaChevronRight, FaCalendar } from 'react-icons/fa';
+import { FaPlus, FaCalendar } from 'react-icons/fa';
 import { useAuth } from '../../contexts/AuthContext';
 import { congesService, entreprisesService } from '../../services/api';
 import { useAlert } from '../../hooks/useAlert';
@@ -38,6 +38,13 @@ const STATUS_PRIORITY = {
   refuse_final: 5,
 };
 
+const getLocalDateKey = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const accentToBarColor = (accent) => {
   const map = { pending: 'amber', info: 'blue', success: 'green', danger: 'red' };
   return map[accent] || 'blue';
@@ -66,6 +73,8 @@ const CongesPage = () => {
     sortOrder: 'asc',
     limit: 25
   });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [quickFilter, setQuickFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [showValidateModal, setShowValidateModal] = useState(false);
   const [selectedCongeToValidate, setSelectedCongeToValidate] = useState(null);
@@ -163,13 +172,20 @@ const CongesPage = () => {
   }, [conges]);
 
   const filteredConges = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLocaleLowerCase('fr-FR');
+    const today = getLocalDateKey();
     return conges.filter((conge) => {
       const matchesEmployee = !filters.utilisateur_id
-        || (conge.utilisateur_id || conge.utilisateur?.id) === filters.utilisateur_id;
+        || String(conge.utilisateur_id || conge.utilisateur?.id) === filters.utilisateur_id;
       const matchesCongeType = !filters.conge_type_id || conge.conge_type_id === filters.conge_type_id;
-      return matchesEmployee && matchesCongeType;
+      const searchableText = `${getEmployeLabel(conge)} ${getCongeTypeLabel(conge)}`.toLocaleLowerCase('fr-FR');
+      const matchesSearch = !normalizedSearch || searchableText.includes(normalizedSearch);
+      const matchesQuickFilter = quickFilter === 'to_process'
+        ? canValidateConge(conge) || canRejectConge(conge)
+        : quickFilter !== 'upcoming' || String(conge.date_debut || '').slice(0, 10) >= today;
+      return matchesEmployee && matchesCongeType && matchesSearch && matchesQuickFilter;
     });
-  }, [conges, filters]);
+  }, [conges, filters, searchTerm, quickFilter, isAdmin, user?.id, user?.role]);
 
   const sortedConges = useMemo(() => {
     const sorted = [...filteredConges];
@@ -180,7 +196,10 @@ const CongesPage = () => {
       if (filters.sortBy === 'priorite') {
         const statusDifference = (STATUS_PRIORITY[left.statut] ?? 99) - (STATUS_PRIORITY[right.statut] ?? 99);
         if (statusDifference !== 0) return statusDifference * direction;
-        return (new Date(left.date_debut).getTime() - new Date(right.date_debut).getTime()) || 0;
+        const startDateDifference = new Date(left.date_debut).getTime() - new Date(right.date_debut).getTime();
+        if (Number.isFinite(startDateDifference) && startDateDifference !== 0) return startDateDifference;
+        return new Date(left.date_demande || left.created_at || 0).getTime()
+          - new Date(right.date_demande || right.created_at || 0).getTime();
       }
       if (filters.sortBy === 'jours_restants') {
         return ((Number(left.jours_restants) || 0) - (Number(right.jours_restants) || 0)) * direction;
@@ -300,7 +319,7 @@ const CongesPage = () => {
     setRejectComment('');
   };
 
-  const canValidateConge = (conge) => {
+  function canValidateConge(conge) {
     const workflow = conge?.effective_approval_workflow;
 
     if (workflow === 'auto') return false;
@@ -320,9 +339,9 @@ const CongesPage = () => {
     }
 
     return false;
-  };
+  }
 
-  const canRejectConge = (conge) => {
+  function canRejectConge(conge) {
     if (user?.role === 'manager') {
       if (conge.manager_can_validate !== true) return false;
       if (conge.utilisateur_id === user.id) return false;
@@ -340,7 +359,7 @@ const CongesPage = () => {
     }
 
     return false;
-  };
+  }
 
   const handleValidateConge = async () => {
     if (!selectedCongeToValidate) return;
@@ -437,15 +456,17 @@ const CongesPage = () => {
         </span>
         <div className="d-flex align-items-center gap-2">
           {isManager && canViewAllEmployees && (
-            <ButtonGroup size="sm">
+            <ButtonGroup size="sm" role="group" aria-label="Choisir les congés affichés">
               <Button
                 variant={viewMode === 'all' ? 'primary' : 'outline-primary'}
+                aria-pressed={viewMode === 'all'}
                 onClick={() => { setViewMode('all'); setCurrentPage(1); }}
               >
                 Équipe
               </Button>
               <Button
                 variant={viewMode === 'own' ? 'primary' : 'outline-primary'}
+                aria-pressed={viewMode === 'own'}
                 onClick={() => { setViewMode('own'); setCurrentPage(1); }}
               >
                 Mes congés
@@ -461,7 +482,7 @@ const CongesPage = () => {
         </div>
       </div>
 
-      <div className="d-flex flex-wrap align-items-center gap-2 mb-3" aria-label="Résumé des congés">
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3" role="group" aria-label="Résumé des congés">
         {statusSummary.map(({ label, count, badge }) => (
           <span key={label} className={`badge ${badge}`}>
             {label} : {count}
@@ -471,9 +492,21 @@ const CongesPage = () => {
 
       {/* Filtres statut */}
       <div className="conges-filter-bar mb-2">
+        <Form.Control
+          type="search"
+          className="conges-filter-bar__search"
+          aria-label="Rechercher un employé ou un type de congé"
+          placeholder="Employé ou type de congé"
+          value={searchTerm}
+          onChange={(event) => {
+            setCurrentPage(1);
+            setSearchTerm(event.target.value);
+          }}
+        />
         {(isAdmin() || (isManager && viewMode === 'all')) && employeeOptions.length > 0 && (
           <Form.Select
             className="conges-filter-bar__search"
+            aria-label="Filtrer par employé"
             value={filters.utilisateur_id}
             onChange={(e) => handleFilterChange('utilisateur_id', e.target.value)}
           >
@@ -483,12 +516,39 @@ const CongesPage = () => {
             ))}
           </Form.Select>
         )}
-        <div className="chips-row conges-filter-bar__chips">
+        <div className="conges-quick-filters" role="group" aria-label="Filtres rapides">
+          <Button
+            type="button"
+            size="sm"
+            variant={quickFilter === 'to_process' ? 'primary' : 'outline-primary'}
+            aria-pressed={quickFilter === 'to_process'}
+            onClick={() => {
+              setCurrentPage(1);
+              setQuickFilter((current) => current === 'to_process' ? '' : 'to_process');
+            }}
+          >
+            À traiter
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={quickFilter === 'upcoming' ? 'primary' : 'outline-primary'}
+            aria-pressed={quickFilter === 'upcoming'}
+            onClick={() => {
+              setCurrentPage(1);
+              setQuickFilter((current) => current === 'upcoming' ? '' : 'upcoming');
+            }}
+          >
+            À venir
+          </Button>
+        </div>
+        <div className="chips-row conges-filter-bar__chips" role="group" aria-label="Filtrer par statut">
           {statusChips.map((chip) => (
             <button
               key={chip.value}
               type="button"
               className={`chip${filters.statut === chip.value ? ' active' : ''}`}
+              aria-pressed={filters.statut === chip.value}
               onClick={() => handleFilterChange('statut', chip.value)}
             >
               {chip.label}
@@ -499,10 +559,12 @@ const CongesPage = () => {
 
       {/* Tri */}
       <div className="conges-sort-bar mb-3">
-        <span className="conges-sort-bar__label">Trier par</span>
+        <Form.Label htmlFor="conges-sort" className="conges-sort-bar__label mb-0">Trier par</Form.Label>
         <Form.Select
+          id="conges-sort"
           size="sm"
           className="conges-sort-bar__select"
+          aria-describedby="conges-sort-help"
           value={`${filters.sortBy}__${filters.sortOrder}`}
           onChange={(e) => {
             const [by, order] = e.target.value.split('__');
@@ -510,16 +572,16 @@ const CongesPage = () => {
             setFilters(prev => ({ ...prev, sortBy: by, sortOrder: order }));
           }}
         >
-          <option value="priorite__asc">Priorité — à traiter d'abord</option>
-          <option value="priorite__desc">Priorité — à traiter en dernier</option>
-          <option value="date_demande__desc">Date demande — récent d'abord</option>
-          <option value="date_demande__asc">Date demande — ancien d'abord</option>
-          <option value="date_debut__asc">Date début — proche d'abord</option>
-          <option value="date_debut__desc">Date début — lointain d'abord</option>
-          <option value="date_fin__asc">Date fin — proche d'abord</option>
-          <option value="date_fin__desc">Date fin — lointain d'abord</option>
+          <option value="priorite__asc">À traiter d'abord (recommandé)</option>
+          <option value="date_debut__asc">Date de début la plus proche</option>
+          <option value="date_demande__desc">Demande la plus récente</option>
         </Form.Select>
-        <span className="conges-sort-bar__count">{sortedConges.length} résultat{sortedConges.length !== 1 ? 's' : ''}</span>
+        <span id="conges-sort-help" className="conges-sort-bar__help">
+          Le tri recommandé place les demandes en attente en premier, puis les congés dont le début est le plus proche.
+        </span>
+        <span className="conges-sort-bar__count" role="status" aria-live="polite" aria-atomic="true">
+          {sortedConges.length} résultat{sortedConges.length !== 1 ? 's' : ''}
+        </span>
       </div>
 
       <div className="conges-list-wrap">
@@ -533,7 +595,7 @@ const CongesPage = () => {
               <FaCalendar size={48} className="text-muted mb-3" />
               <h5 className="text-muted">Aucun congé trouvé</h5>
               <p className="text-muted small">
-                {filters.utilisateur_id || filters.statut ?
+                {searchTerm || filters.utilisateur_id || filters.statut || quickFilter ?
                   'Essayez de modifier vos filtres' :
                   (canCreateLeave ? 'Créez votre première demande de congé' : 'Aucune demande trouvée')
                 }
@@ -548,28 +610,43 @@ const CongesPage = () => {
           ) : (
             <>
               {/* Vue carte — mobile/tablette portrait */}
-              <div className="d-md-none">
+              <div className="d-md-none" role="list" aria-label="Liste des congés">
                 {paginatedConges.map((conge) => {
                   const { accent, label } = getCongeAccent(conge.statut, user?.role, conge.effective_approval_workflow);
                   return (
-                    <Link key={conge.id} to={`/conges/${conge.id}`} style={{ textDecoration: 'none' }}>
-                      <div className="card-accented conges-mobile-item">
-                        <div className={`card-accent-bar ${accentToBarColor(accent)}`} />
-                        <div className="card-body">
-                          <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-                            <span className={`badge ${accentToBadgeClass(accent)}`}>{label}</span>
-                            <div className="d-flex align-items-center gap-1 flex-shrink-0">
-                              {canValidateConge(conge) && (
-                                <Button variant="outline-success" size="sm"
-                                  onClick={(e) => { e.preventDefault(); openValidateModal(conge.id); }}>✓</Button>
-                              )}
-                              {canRejectConge(conge) && (
-                                <Button variant="outline-danger" size="sm"
-                                  onClick={(e) => { e.preventDefault(); openRejectModal(conge.id); }}>✗</Button>
-                              )}
-                              <FaChevronRight size={10} style={{ color: 'var(--text-muted, var(--dk-text-muted))', marginLeft: 2 }} />
-                            </div>
+                    <div key={conge.id} className="card-accented conges-mobile-item" role="listitem">
+                      <div className={`card-accent-bar ${accentToBarColor(accent)}`} />
+                      <div className="card-body">
+                        <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                          <span className={`badge ${accentToBadgeClass(accent)}`}>{label}</span>
+                          <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                            {canValidateConge(conge) && (
+                              <Button
+                                variant="outline-success"
+                                size="sm"
+                                aria-label={`Valider le congé de ${getEmployeLabel(conge)} du ${formatDate(conge.date_debut)}`}
+                                onClick={() => openValidateModal(conge.id)}
+                              >
+                                ✓
+                              </Button>
+                            )}
+                            {canRejectConge(conge) && (
+                              <Button
+                                variant="outline-danger"
+                                size="sm"
+                                aria-label={`Rejeter le congé de ${getEmployeLabel(conge)} du ${formatDate(conge.date_debut)}`}
+                                onClick={() => openRejectModal(conge.id)}
+                              >
+                                ✗
+                              </Button>
+                            )}
                           </div>
+                        </div>
+                        <Link
+                          to={`/conges/${conge.id}`}
+                          className="conges-mobile-item__link"
+                          aria-label={`Voir le détail : ${getCongeTypeLabel(conge)}, ${formatDate(conge.date_debut)} au ${formatDate(conge.date_fin)}${showEmployeeColumn ? `, ${getEmployeLabel(conge)}` : ''}, ${label}`}
+                        >
                           <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text, var(--dk-text))', marginBottom: 2 }}>
                             {getCongeTypeLabel(conge)}
                           </div>
@@ -587,30 +664,30 @@ const CongesPage = () => {
                             {formatDate(conge.date_debut)} → {formatDate(conge.date_fin)}
                             {(conge.jours_pris ?? conge.jours_calcules) != null && ` · ${formatDays(conge.jours_pris ?? conge.jours_calcules)}j`}
                           </div>
-                          {conge.statut?.startsWith('refuse') && (conge.commentaire_manager || conge.commentaire_admin) && (
-                            <div style={{ fontSize: '10px', color: 'var(--bs-danger, #dc3545)', marginTop: 2 }}>
-                              {(conge.commentaire_admin || conge.commentaire_manager)?.slice(0, 80)}
-                            </div>
-                          )}
-                        </div>
+                        </Link>
+                        {conge.statut?.startsWith('refuse') && (conge.commentaire_manager || conge.commentaire_admin) && (
+                          <div className="small text-danger mt-1">
+                            {(conge.commentaire_admin || conge.commentaire_manager)?.slice(0, 80)}
+                          </div>
+                        )}
                       </div>
-                    </Link>
+                    </div>
                   );
                 })}
               </div>
 
               {/* Vue tableau — tablette paysage et desktop */}
               <div className="d-none d-md-block table-responsive conges-table-wrapper">
-                <Table hover className="mb-0">
+                <Table hover className="mb-0" aria-label="Liste des congés">
                   <thead className="table-light">
                     <tr>
-                      {showEmployeeColumn && <th>Employé</th>}
-                      {user?.role === 'super_admin' && <th>Entreprise</th>}
-                      <th>Type</th>
-                      <th>Période</th>
-                      <th className="text-end">Jours</th>
-                      <th>Statut</th>
-                      <th>Actions</th>
+                      {showEmployeeColumn && <th scope="col">Employé</th>}
+                      {user?.role === 'super_admin' && <th scope="col">Entreprise</th>}
+                      <th scope="col">Type</th>
+                      <th scope="col">Période</th>
+                      <th scope="col" className="text-end">Jours</th>
+                      <th scope="col">Statut</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -654,7 +731,7 @@ const CongesPage = () => {
                                     variant="outline-success"
                                     size="sm"
                                     onClick={() => openValidateModal(conge.id)}
-                                    title="Valider le congé"
+                                    aria-label={`Valider le congé de ${getEmployeLabel(conge)} du ${formatDate(conge.date_debut)}`}
                                   >
                                     ✓
                                   </Button>
@@ -664,7 +741,7 @@ const CongesPage = () => {
                                     variant="outline-danger"
                                     size="sm"
                                     onClick={() => openRejectModal(conge.id)}
-                                    title="Rejeter le congé"
+                                    aria-label={`Rejeter le congé de ${getEmployeLabel(conge)} du ${formatDate(conge.date_debut)}`}
                                   >
                                     ✗
                                   </Button>
