@@ -244,6 +244,21 @@ const CongesPage = () => {
     }));
   };
 
+  const resetFilters = () => {
+    setCurrentPage(1);
+    setSearchTerm('');
+    setQuickFilter('');
+    setFilters((prev) => ({
+      ...prev,
+      statut: '',
+      conge_type_id: '',
+      utilisateur_id: '',
+      annee: '',
+      sortBy: 'priorite',
+      sortOrder: 'asc',
+    }));
+  };
+
   const openValidateModal = (congeId) => {
     setSelectedCongeToValidate(congeId);
     setValidateComment('');
@@ -567,6 +582,14 @@ const CongesPage = () => {
             }}
           >
             À venir
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline-secondary"
+            onClick={resetFilters}
+          >
+            Tout afficher
           </Button>
         </div>
         <div className="chips-row conges-filter-bar__chips" role="group" aria-label="Filtrer par statut">

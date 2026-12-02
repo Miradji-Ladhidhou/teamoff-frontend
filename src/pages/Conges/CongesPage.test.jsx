@@ -145,3 +145,27 @@ test('les filtres et le tri sont accessibles dans un panneau repliable', () => {
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('Tout afficher réinitialise tous les filtres et rétablit le tri recommandé', async () => {
+  render(<MemoryRouter><CongesPage /></MemoryRouter>);
+
+  const search = screen.getByRole('searchbox', { name: 'Rechercher un employé ou un type de congé' });
+  const yearSelect = screen.getByRole('combobox', { name: 'Afficher les congés par année' });
+  const sortSelect = screen.getByLabelText('Trier par');
+  await screen.findByRole('status');
+
+  fireEvent.change(search, { target: { value: 'Charlie' } });
+  fireEvent.change(yearSelect, { target: { value: String(currentYear - 1) } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approuvé' }));
+  fireEvent.change(sortSelect, { target: { value: 'date_demande__desc' } });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+
+  expect(search).toHaveValue('');
+  expect(yearSelect).toHaveValue('');
+  expect(sortSelect).toHaveValue('priorite__asc');
+  expect(screen.getByRole('button', { name: 'Tous' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'À traiter' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: 'À venir' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('status')).toHaveTextContent('3 résultats');
+});
