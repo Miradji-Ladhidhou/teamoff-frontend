@@ -53,6 +53,13 @@
   flex-shrink: 0;
 }
 
+.conges-sort-bar__field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 .conges-sort-bar__count {
   font-size: 0.8rem;
   color: var(--text-muted, #6c757d);
@@ -66,7 +73,64 @@
   color: var(--text-muted, #6c757d);
 }
 
+.conges-responsive-filters__toggle {
+  display: none;
+}
+
+.conges-responsive-filters__content {
+  display: contents;
+}
+
 @media (max-width: 575.98px) {
+  .conges-responsive-filters {
+    margin-bottom: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--dk-border, #dee2e6);
+    border-radius: 0.75rem;
+    background: var(--dk-surface, #fff);
+  }
+
+  .conges-responsive-filters__toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 0;
+    background: transparent;
+    color: var(--dk-text, #212529);
+    text-align: left;
+  }
+
+  .conges-responsive-filters__toggle span {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .conges-responsive-filters__toggle small {
+    color: var(--dk-text-muted, #6c757d);
+    font-size: 0.75rem;
+  }
+
+  .conges-responsive-filters__toggle svg {
+    flex: 0 0 auto;
+    transition: transform 0.2s ease;
+  }
+
+  .conges-responsive-filters.is-open .conges-responsive-filters__toggle svg {
+    transform: rotate(180deg);
+  }
+
+  .conges-responsive-filters__content {
+    display: none;
+    padding: 0 1rem 1rem;
+  }
+
+  .conges-responsive-filters.is-open .conges-responsive-filters__content {
+    display: block;
+  }
+
   .conges-filter-bar {
     flex-direction: column;
     align-items: stretch;
@@ -81,11 +145,19 @@
   }
 
   .conges-sort-bar {
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .conges-sort-bar__field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    width: 100%;
   }
 
   .conges-sort-bar__select {
-    flex: 1;
+    width: 100%;
     min-width: 0;
   }
 
@@ -94,6 +166,10 @@
     order: -1;
     width: 100%;
     margin-bottom: 0.25rem;
+  }
+
+  .conges-sort-bar__help {
+    display: none;
   }
 }
 

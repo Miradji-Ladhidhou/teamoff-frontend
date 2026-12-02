@@ -97,3 +97,51 @@ test('la recherche filtre par nom ou type et les filtres rapides affinent les co
   fireEvent.click(screen.getByRole('button', { name: 'À venir' }));
   expect(screen.getByRole('status')).toHaveTextContent('2 résultats');
 });
+
+test('la pagination affiche au maximum 10 congés et permet de consulter la page suivante', async () => {
+  const manyConges = Array.from({ length: 12 }, (_, index) => ({
+    id: `conge-${index + 1}`,
+    statut: 'valide_final',
+    conge_type: `Congé ${index + 1}`,
+    date_debut: `${currentYear}-06-${String(index + 1).padStart(2, '0')}`,
+    date_fin: `${currentYear}-06-${String(index + 1).padStart(2, '0')}`,
+    date_demande: `${currentYear}-01-01`,
+    utilisateur_nom: 'Employé Exemple',
+  }));
+  congesService.getAll.mockResolvedValue({ data: { items: manyConges } });
+
+  render(<MemoryRouter><CongesPage /></MemoryRouter>);
+
+  const table = await screen.findByRole('table');
+  expect(within(table).getAllByRole('row')).toHaveLength(11);
+
+  fireEvent.click(screen.getByText('2', { selector: 'a' }));
+  expect(within(table).getAllByRole('row')).toHaveLength(3);
+  expect(within(table).getByText('Congé 12')).toBeInTheDocument();
+});
+
+test('le filtre d’année affiche uniquement les congés de l’année choisie', async () => {
+  render(<MemoryRouter><CongesPage /></MemoryRouter>);
+
+  const yearSelect = screen.getByRole('combobox', { name: 'Afficher les congés par année' });
+  expect(await screen.findByRole('status')).toHaveTextContent('3 résultats');
+  fireEvent.change(yearSelect, { target: { value: String(currentYear + 1) } });
+
+  expect(screen.getByRole('status')).toHaveTextContent('1 résultat');
+  expect(within(screen.getByRole('table')).getByText('Demande proche')).toBeInTheDocument();
+  expect(within(screen.getByRole('table')).queryByText('Demande éloignée')).not.toBeInTheDocument();
+});
+
+test('les filtres et le tri sont accessibles dans un panneau repliable', () => {
+  render(<MemoryRouter><CongesPage /></MemoryRouter>);
+
+  const toggle = screen.getByRole('button', { name: /Filtres et tri/ });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('searchbox', { name: 'Rechercher un employé ou un type de congé' })).toBeInTheDocument();
+
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});

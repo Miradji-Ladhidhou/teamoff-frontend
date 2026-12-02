@@ -319,7 +319,7 @@ const JoursFeriesPage = () => {
       {canManage && (
         <div className="filters-panel mb-3">
           {/* Filtre de la liste */}
-          <Row className="g-3 align-items-end mb-3">
+          <Row className="g-3 align-items-end mb-3 holiday-filters-row">
             {user?.role === 'super_admin' && (
               <Col xs={12} md={5}>
                 <Form.Label>Entreprise</Form.Label>

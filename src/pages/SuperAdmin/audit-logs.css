@@ -46,6 +46,10 @@
   .card .card-body .form-select {
     font-size: 0.8125rem;
   }
+
+  .audit-filters-card .row > [class*="col-"] {
+    width: 100%;
+  }
 }
 
 /* Ligne compteur + bouton reset */

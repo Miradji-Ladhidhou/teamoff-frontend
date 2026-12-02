@@ -128,6 +128,23 @@
   cursor: pointer;
 }
 
+@media (max-width: 575.98px) {
+  .aeq-search-wrap,
+  .aeq-filter-group,
+  .aeq-select {
+    width: 100%;
+  }
+
+  .aeq-filter-group {
+    flex-shrink: 1;
+  }
+
+  .aeq-select {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
 .aeq-select:focus {
   outline: none;
   border-color: var(--dk-accent);

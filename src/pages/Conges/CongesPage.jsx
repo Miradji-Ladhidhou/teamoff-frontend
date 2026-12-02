@@ -2,7 +2,7 @@ import './conges.css';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Container, Button, ButtonGroup, Table, Form, Spinner, Alert, Pagination, Modal } from 'react-bootstrap';
 import { Link, useLocation } from 'react-router-dom';
-import { FaPlus, FaCalendar } from 'react-icons/fa';
+import { FaPlus, FaCalendar, FaChevronDown } from 'react-icons/fa';
 import { useAuth } from '../../contexts/AuthContext';
 import { congesService, entreprisesService } from '../../services/api';
 import { useAlert } from '../../hooks/useAlert';
@@ -69,12 +69,14 @@ const CongesPage = () => {
     statut: '',
     conge_type_id: '',
     utilisateur_id: '',
+    annee: '',
     sortBy: 'priorite',
     sortOrder: 'asc',
-    limit: 25
+    limit: 10
   });
   const [searchTerm, setSearchTerm] = useState('');
   const [quickFilter, setQuickFilter] = useState('');
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [showValidateModal, setShowValidateModal] = useState(false);
   const [selectedCongeToValidate, setSelectedCongeToValidate] = useState(null);
@@ -171,6 +173,15 @@ const CongesPage = () => {
     return Array.from(seen.entries()).sort((a, b) => a[1].localeCompare(b[1]));
   }, [conges]);
 
+  const yearOptions = useMemo(() => {
+    const years = new Set(
+      conges
+        .map((conge) => String(conge.date_debut || '').slice(0, 4))
+        .filter((year) => /^\d{4}$/.test(year))
+    );
+    return Array.from(years).sort((left, right) => Number(right) - Number(left));
+  }, [conges]);
+
   const filteredConges = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLocaleLowerCase('fr-FR');
     const today = getLocalDateKey();
@@ -178,12 +189,13 @@ const CongesPage = () => {
       const matchesEmployee = !filters.utilisateur_id
         || String(conge.utilisateur_id || conge.utilisateur?.id) === filters.utilisateur_id;
       const matchesCongeType = !filters.conge_type_id || conge.conge_type_id === filters.conge_type_id;
+      const matchesYear = !filters.annee || String(conge.date_debut || '').slice(0, 4) === filters.annee;
       const searchableText = `${getEmployeLabel(conge)} ${getCongeTypeLabel(conge)}`.toLocaleLowerCase('fr-FR');
       const matchesSearch = !normalizedSearch || searchableText.includes(normalizedSearch);
       const matchesQuickFilter = quickFilter === 'to_process'
         ? canValidateConge(conge) || canRejectConge(conge)
         : quickFilter !== 'upcoming' || String(conge.date_debut || '').slice(0, 10) >= today;
-      return matchesEmployee && matchesCongeType && matchesSearch && matchesQuickFilter;
+      return matchesEmployee && matchesCongeType && matchesYear && matchesSearch && matchesQuickFilter;
     });
   }, [conges, filters, searchTerm, quickFilter, isAdmin, user?.id, user?.role]);
 
@@ -490,6 +502,21 @@ const CongesPage = () => {
         ))}
       </div>
 
+      <section className={`conges-responsive-filters${showMobileFilters ? ' is-open' : ''}`}>
+        <button
+          type="button"
+          className="conges-responsive-filters__toggle"
+          aria-expanded={showMobileFilters}
+          aria-controls="conges-responsive-filters-content"
+          onClick={() => setShowMobileFilters((isOpen) => !isOpen)}
+        >
+          <span>
+            <strong>Filtres et tri</strong>
+            <small>Rechercher, filtrer ou trier les congés</small>
+          </span>
+          <FaChevronDown aria-hidden="true" />
+        </button>
+        <div id="conges-responsive-filters-content" className="conges-responsive-filters__content">
       {/* Filtres statut */}
       <div className="conges-filter-bar mb-2">
         <Form.Control
@@ -559,23 +586,41 @@ const CongesPage = () => {
 
       {/* Tri */}
       <div className="conges-sort-bar mb-3">
-        <Form.Label htmlFor="conges-sort" className="conges-sort-bar__label mb-0">Trier par</Form.Label>
-        <Form.Select
-          id="conges-sort"
-          size="sm"
-          className="conges-sort-bar__select"
-          aria-describedby="conges-sort-help"
-          value={`${filters.sortBy}__${filters.sortOrder}`}
-          onChange={(e) => {
-            const [by, order] = e.target.value.split('__');
-            setCurrentPage(1);
-            setFilters(prev => ({ ...prev, sortBy: by, sortOrder: order }));
-          }}
-        >
-          <option value="priorite__asc">À traiter d'abord (recommandé)</option>
-          <option value="date_debut__asc">Date de début la plus proche</option>
-          <option value="date_demande__desc">Demande la plus récente</option>
-        </Form.Select>
+        <div className="conges-sort-bar__field">
+          <Form.Label htmlFor="conges-sort" className="conges-sort-bar__label mb-0">Trier par</Form.Label>
+          <Form.Select
+            id="conges-sort"
+            size="sm"
+            className="conges-sort-bar__select"
+            aria-describedby="conges-sort-help"
+            value={`${filters.sortBy}__${filters.sortOrder}`}
+            onChange={(e) => {
+              const [by, order] = e.target.value.split('__');
+              setCurrentPage(1);
+              setFilters(prev => ({ ...prev, sortBy: by, sortOrder: order }));
+            }}
+          >
+            <option value="priorite__asc">À traiter d'abord (recommandé)</option>
+            <option value="date_debut__asc">Date de début la plus proche</option>
+            <option value="date_demande__desc">Demande la plus récente</option>
+          </Form.Select>
+        </div>
+        <div className="conges-sort-bar__field">
+          <Form.Label htmlFor="conges-year" className="conges-sort-bar__label mb-0">Année</Form.Label>
+          <Form.Select
+            id="conges-year"
+            size="sm"
+            className="conges-sort-bar__select"
+            aria-label="Afficher les congés par année"
+            value={filters.annee}
+            onChange={(e) => handleFilterChange('annee', e.target.value)}
+          >
+            <option value="">Toutes les années</option>
+            {yearOptions.map((year) => (
+              <option key={year} value={year}>{year}</option>
+            ))}
+          </Form.Select>
+        </div>
         <span id="conges-sort-help" className="conges-sort-bar__help">
           Le tri recommandé place les demandes en attente en premier, puis les congés dont le début est le plus proche.
         </span>
@@ -583,6 +628,8 @@ const CongesPage = () => {
           {sortedConges.length} résultat{sortedConges.length !== 1 ? 's' : ''}
         </span>
       </div>
+        </div>
+      </section>
 
       <div className="conges-list-wrap">
           {loading ? (

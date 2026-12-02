@@ -208,7 +208,7 @@ const EmailLogsPage = () => {
       </div>
 
       {/* Filtres */}
-      <Card className="mb-4">
+      <Card className="audit-filters-card mb-4">
         <Card.Body>
           <Row className="g-2 align-items-end">
 

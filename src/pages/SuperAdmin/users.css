@@ -221,7 +221,7 @@
 /* ── Responsive ── */
 @media (max-width: 575.98px) {
   .users-filter-bar__select {
-    flex: 1 1 calc(50% - 4px);
+    flex: 1 1 auto;
   }
 }
 

@@ -119,4 +119,8 @@
     min-width: 0;
     white-space: normal;
   }
+
+  .holiday-filters-row > [class*="col-"] {
+    width: 100%;
+  }
 }
